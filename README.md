@@ -1,21 +1,28 @@
 # Forge des Arcanes
 
-Jeu solo de survie 2D en Java : choisis une classe pour ta run, affronte des hordes dans trois mondes et bats leurs boss. Les sorts personnalisés et les combinaisons d’éléments sont au cœur du projet.
+Jeu solo de survie 2D en Java : crée des sorts en dessinant leur zone, choisis leurs éléments et leur recharge, puis utilise-les contre les hordes et les boss des trois mondes.
 
-## État actuel
+## Créer un sort
 
-La première boucle de jeu est jouable : déplacement au clavier, monstres et boss issus du catalogue, attaques magiques automatiques, XP, choix d’amélioration, transitions entre mondes, victoire et défaite.
+Dessine une ligne, une zone circulaire ou une forme libre, puis sélectionne un ou plusieurs éléments. Chaque sort a son propre délai de recharge. La recharge minimale est calculée selon l’étendue dessinée et le nombre d’éléments ; si le délai choisi est trop court, l’atelier l’ajuste automatiquement. Les combinaisons restent libres.
 
-L’atelier permet actuellement de consulter les formes et éléments disponibles. Le dessin libre des sorts, la sauvegarde des presets et leurs effets élémentaires en combat restent à intégrer.
+Les presets restent en mémoire pendant la session du jeu. La sélection des sorts équipés et leur lancement en combat sont reliés.
 
-## Lancer
+## Lancer depuis les sources
 
 Prérequis : JDK 21 et Maven.
 
 ```bash
-mvn package
-java -cp target/classes fr.forgedesarcanes.GameApp
+mvn clean verify
+java -jar target/forge-des-arcanes.jar
 ```
+
+## Télécharger depuis GitHub
+
+- Les pushes et pull requests exécutent compilation et tests dans **Actions**. Le JAR est disponible comme artifact du workflow réussi.
+- Les tags de version commençant par `v` créent une GitHub Release avec le JAR téléchargeable.
+
+## Architecture
 
 - [Plan MVP](docs/MVP.md)
 - [Architecture et ajout de contenu](docs/ARCHITECTURE.md)
