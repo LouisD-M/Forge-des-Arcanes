@@ -6,7 +6,6 @@
     <artifactId>forge-des-arcanes</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
-    <finalName>forge-des-arcanes</finalName>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -21,6 +20,7 @@
         </dependency>
     </dependencies>
     <build>
+        <finalName>forge-des-arcanes</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
