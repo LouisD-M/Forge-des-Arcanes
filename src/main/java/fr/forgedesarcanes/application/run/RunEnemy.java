@@ -90,6 +90,7 @@ public final class RunEnemy {
     public void showAttackVisual() { attackVisualTimer = .24; }
     public void tickAttackVisual(double delta) { attackVisualTimer = Math.max(0, attackVisualTimer - delta); }
     public void resetAttackCooldown() { attackCooldown = definition.role() == EnemyRole.BOSS ? 1.15 : 1.4; }
+    public void resetAttackCooldown(double seconds) { attackCooldown = Math.max(.25, seconds); }
 
     private static final class TimedStatus {
         private double magnitude;

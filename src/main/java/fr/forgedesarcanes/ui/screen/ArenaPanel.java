@@ -3,12 +3,14 @@ package fr.forgedesarcanes.ui.screen;
 import fr.forgedesarcanes.application.catalog.GameCatalog;
 import fr.forgedesarcanes.application.run.RunConfiguration;
 import fr.forgedesarcanes.application.run.RunEnemy;
+import fr.forgedesarcanes.application.run.RunEnemySkillshot;
 import fr.forgedesarcanes.application.run.RunSession;
 import fr.forgedesarcanes.application.run.RunSpellStatus;
 import fr.forgedesarcanes.domain.enemy.EnemyRole;
 import fr.forgedesarcanes.domain.enemy.EnemyStatusType;
 import fr.forgedesarcanes.ui.Theme;
 import fr.forgedesarcanes.ui.render.SpellEffectRenderer;
+import fr.forgedesarcanes.ui.render.EnemySkillshotRenderer;
 import fr.forgedesarcanes.ui.render.SpellElementPalette;
 import fr.forgedesarcanes.ui.render.PlayerSkinRenderer;
 import java.awt.image.BufferedImage;
@@ -114,7 +116,7 @@ public final class ArenaPanel extends JPanel {
         for (RunEnemy enemy : session.enemies()) paintEnemy(g, enemy);
         paintPlayer(g);
         for (var effect : session.spellEffects()) SpellEffectRenderer.paint(g, effect);
-        for (RunEnemy enemy : session.enemies()) paintEnemyAttack(g, enemy);
+        for (RunEnemySkillshot shot : session.enemySkillshots()) EnemySkillshotRenderer.paint(g, shot);
         paintDamageFeedback(g);
         paintHud(g);
         paintSpellLegend(g);
@@ -162,21 +164,7 @@ public final class ArenaPanel extends JPanel {
             g.drawString(String.format("Protection de départ %.0f s", Math.ceil(session.spawnGraceTimer())),
                     getWidth() / 2 - 78, 42);
         }
-        g.drawString("Déplacement : WASD ou flèches", 18, getHeight() - 10);
-    }
-
-    private void paintEnemyAttack(Graphics2D g, RunEnemy enemy) {
-        double remaining = enemy.attackVisualTimer();
-        if (remaining <= 0) return;
-        int alpha = (int) (215 * Math.min(1, remaining / .24));
-        boolean boss = enemy.definition().role() == EnemyRole.BOSS;
-        Color beam = boss ? new Color(255, 86, 75) : new Color(200, 125, 255);
-        g.setStroke(new BasicStroke(12f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(new Color(beam.getRed(), beam.getGreen(), beam.getBlue(), alpha / 3));
-        g.drawLine((int) enemy.x(), (int) enemy.y(), (int) session.playerX(), (int) session.playerY());
-        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(new Color(beam.getRed(), beam.getGreen(), beam.getBlue(), alpha));
-        g.drawLine((int) enemy.x(), (int) enemy.y(), (int) session.playerX(), (int) session.playerY());
+        g.drawString("WASD : bouger • quitte les zones colorées avant l'impact", 18, getHeight() - 10);
     }
 
     private void paintEnemy(Graphics2D g, RunEnemy enemy) {

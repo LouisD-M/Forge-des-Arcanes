@@ -33,6 +33,11 @@ public final class CodexPanel extends JPanel {
         catalog.combos().forEach(combo -> content.append(" • ").append(combo.name()).append(" — ").append(combo.description()).append('\n'));
         content.append("\nMONSTRES ET BOSS\n");
         catalog.enemies().forEach((EnemyDefinition e) -> content.append(" • ").append(e.name()).append(" [").append(e.role()).append("] — ").append(e.description()).append('\n'));
+        content.append("\nATTAQUES ENNEMIES ESQUIVABLES\n");
+        content.append("Quitte la zone colorée avant la fin du compte à rebours. Les grandes zones préviennent plus longtemps.\n");
+        catalog.enemySkillshots().forEach(skill -> content.append(" • ").append(skill.name()).append(" [")
+                .append(skill.pattern()).append("] — ").append(Math.round(skill.damage()))
+                .append(" dégâts\n"));
         content.append("\nMONDES\n");
         catalog.worlds().forEach((WorldDefinition w) -> content.append(" • ").append(w.name()).append(" — ").append(w.hazardDescription()).append('\n'));
         text.setText(content.toString());

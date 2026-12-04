@@ -40,3 +40,8 @@ Les vagues commencent à environ 60 ennemis par minute et accélèrent au fil du
 Chaque élément porte son effet de combat dans sa classe sous `content/spell/element`. Les effets utilisent l'API `SpellImpact` (statuts, dégâts bonus, propagation, repoussement et soin). Les synergies sont des classes séparées sous `content/spell/combo`, puis inscrites dans `DefaultGameCatalog`.
 
 Effets actuels : brûlure, ralentissement, ricochet électrique, repoussement, état trempé, étourdissement, poison, vol de vie, dégâts arcaniques et marque de vulnérabilité. Les combinaisons Feu + Vent, Glace + Éclair et Eau + Éclair ont aussi une synergie dédiée.
+
+
+## Attaques ennemies esquivables
+
+Les ennemis choisissent parmi quinze attaques télégraphiées : traits, cercles, cônes, croix, anneaux et salves. La position visée est verrouillée au lancement pour laisser le temps de sortir de la zone. La taille est tirée au hasard et le délai d'impact augmente avec elle. Le catalogue des attaques se trouve dans `content/enemy/skillshot` ; chaque attaque possède sa définition, sa couleur, ses dégâts, sa taille et son délai.

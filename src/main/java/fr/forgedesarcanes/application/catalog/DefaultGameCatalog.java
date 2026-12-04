@@ -3,6 +3,7 @@ package fr.forgedesarcanes.application.catalog;
 import fr.forgedesarcanes.content.character.BaseMage;
 import fr.forgedesarcanes.content.characterclass.*;
 import fr.forgedesarcanes.content.enemy.*;
+import fr.forgedesarcanes.content.enemy.skillshot.DefaultEnemySkillshots;
 import fr.forgedesarcanes.content.skin.DefaultSkin;
 import fr.forgedesarcanes.content.spell.element.*;
 import fr.forgedesarcanes.content.spell.combo.*;
@@ -19,6 +20,7 @@ public final class DefaultGameCatalog implements GameCatalog {
     private final List<CharacterClassDefinition> classes = List.of(
             new ArcanistClass().definition(), new NomadClass().definition(), new GuardianClass().definition());
     private final List<SkinDefinition> skins = List.of(new DefaultSkin().definition());
+    private final List<EnemySkillshotDefinition> enemySkillshots = DefaultEnemySkillshots.all();
     private final List<SpellCombo> combos = List.of(
             new BlazingGaleCombo(), new FrozenCircuitCombo(), new ConductiveTideCombo());
     private final List<SpellElement> elements = List.of(
@@ -47,4 +49,5 @@ public final class DefaultGameCatalog implements GameCatalog {
     @Override public List<EnemyDefinition> enemies() { return enemies; }
     @Override public List<WorldDefinition> worlds() { return worlds; }
     @Override public List<SpellCombo> combos() { return combos; }
+    @Override public List<EnemySkillshotDefinition> enemySkillshots() { return enemySkillshots; }
 }

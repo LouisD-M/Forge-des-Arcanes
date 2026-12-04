@@ -2,6 +2,7 @@ package fr.forgedesarcanes.application.catalog;
 
 import fr.forgedesarcanes.domain.character.*;
 import fr.forgedesarcanes.domain.enemy.EnemyDefinition;
+import fr.forgedesarcanes.domain.enemy.EnemySkillshotDefinition;
 import fr.forgedesarcanes.domain.spell.*;
 import fr.forgedesarcanes.domain.world.WorldDefinition;
 
@@ -16,4 +17,5 @@ public interface GameCatalog {
     List<EnemyDefinition> enemies();
     List<WorldDefinition> worlds();
     default List<SpellCombo> combos() { return List.of(); }
+    default List<EnemySkillshotDefinition> enemySkillshots() { return List.of(); }
 }

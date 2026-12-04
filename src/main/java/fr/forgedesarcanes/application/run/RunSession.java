@@ -4,6 +4,7 @@ import fr.forgedesarcanes.application.catalog.GameCatalog;
 import fr.forgedesarcanes.domain.character.CharacterClassDefinition;
 import fr.forgedesarcanes.domain.enemy.EnemyDefinition;
 import fr.forgedesarcanes.domain.enemy.EnemyIntent;
+import fr.forgedesarcanes.domain.enemy.EnemySkillshotDefinition;
 import fr.forgedesarcanes.domain.enemy.EnemyStatusType;
 import fr.forgedesarcanes.domain.spell.SpellCombo;
 import fr.forgedesarcanes.domain.spell.SpellImpact;
@@ -20,6 +21,7 @@ import java.util.Set;
 
 public final class RunSession {
     private static final double SPELL_EFFECT_DURATION = 0.9;
+    private static final int MAX_ACTIVE_ENEMY_SKILLSHOTS = 8;
 
     private final GameCatalog catalog;
     private final CharacterClassDefinition characterClass;
@@ -27,6 +29,7 @@ public final class RunSession {
     private final List<RunSpellEffect> spellEffects = new ArrayList<>();
     private final Random random = new Random();
     private final List<RunEnemy> enemies = new ArrayList<>();
+    private final List<RunEnemySkillshot> enemySkillshots = new ArrayList<>();
     private int worldIndex, level = 1, experience, nextLevelExperience = 12;
     private double playerX, playerY, health = 100, maxHealth = 100, speed = 230, spellPower = 1;
     private double spawnTimer, worldTimer, damageCooldown, spellFlashTimer, spellFlashX, spellFlashY;
@@ -83,6 +86,7 @@ public final class RunSession {
         }
 
         for (RunEnemy enemy : List.copyOf(enemies)) updateEnemy(enemy, dt);
+        advanceEnemySkillshots(dt);
         enemies.removeIf(enemy -> enemy.health() <= 0);
         tickSpells(dt);
         if (health <= 0) {
@@ -105,35 +109,65 @@ public final class RunSession {
         enemy.tickStatuses(dt);
         if (healthBeforeEffects > 0 && enemy.health() <= 0) awardExperience(enemy);
         if (enemy.health() <= 0) return;
-        double attackRange = enemy.definition().role().name().equals("BOSS") ? 210 : 270;
+
+        double attackRange = enemy.definition().role().name().equals("BOSS") ? 240 : 300;
         EnemyIntent intent = enemy.definition().brain().decide(enemy.x(), enemy.y(), playerX, playerY, attackRange);
         if (enemy.hasStatus(EnemyStatusType.STUN)) {
             enemy.tickCooldown(dt);
             enemy.tickAttackVisual(dt);
             return;
         }
+
         double distanceToPlayer = Math.hypot(playerX - enemy.x(), playerY - enemy.y());
         double contactDistance = enemy.collisionRadius() + 13;
         boolean boss = enemy.definition().role().name().equals("BOSS");
         boolean ranged = enemy.definition().brain().id().equals("ranged");
-        // Les ennemis de mêlée doivent toucher le joueur. Les attaques à distance
-        // des mages et boss sont représentées par un trait visible dans l'arène.
-        double attackDistance = boss ? 180 : ranged ? 255 : contactDistance;
-        if (spawnGraceTimer <= 0 && intent.attack() && distanceToPlayer <= attackDistance
-                && enemy.attackCooldown() <= 0 && damageCooldown <= 0) {
-            health -= enemy.definition().contactDamage();
-            damageCooldown = .65;
-            playerDamageFlashTimer = .24;
-            lastDamageSource = enemy.definition().name();
-            lastDamageMessageTimer = 1.1;
-            enemy.showAttackVisual();
-            enemy.resetAttackCooldown();
+        boolean canAttack = spawnGraceTimer <= 0 && intent.attack() && enemy.attackCooldown() <= 0;
+
+        if (canAttack && !boss && !ranged && distanceToPlayer <= contactDistance) {
+            takeDamage(enemy.definition().contactDamage(), enemy.definition().name());
+            enemy.resetAttackCooldown(1.35);
+        } else if (canAttack && distanceToPlayer > contactDistance
+                && enemySkillshots.size() < MAX_ACTIVE_ENEMY_SKILLSHOTS
+                && !catalog.enemySkillshots().isEmpty()) {
+            launchEnemySkillshot(enemy);
         }
+
         enemy.tickCooldown(dt);
         enemy.tickAttackVisual(dt);
         double movement = enemy.movementMultiplier();
         enemy.move(intent.directionX() * enemy.definition().moveSpeed() * movement * dt,
                 intent.directionY() * enemy.definition().moveSpeed() * movement * dt);
+    }
+
+    private void launchEnemySkillshot(RunEnemy enemy) {
+        List<EnemySkillshotDefinition> definitions = catalog.enemySkillshots();
+        EnemySkillshotDefinition definition = definitions.get(random.nextInt(definitions.size()));
+        double dx = playerX - enemy.x();
+        double dy = playerY - enemy.y();
+        double distance = Math.max(.001, Math.hypot(dx, dy));
+        double sizeScale = .7 + random.nextDouble() * .8;
+        enemySkillshots.add(new RunEnemySkillshot(definition, enemy.x(), enemy.y(),
+                playerX, playerY, dx / distance, dy / distance, sizeScale));
+        enemy.resetAttackCooldown(definition.cooldownSeconds() + random.nextDouble() * .8);
+    }
+
+    private void advanceEnemySkillshots(double dt) {
+        for (RunEnemySkillshot shot : List.copyOf(enemySkillshots)) {
+            if (shot.advance(dt) && shot.hits(playerX, playerY)) {
+                takeDamage(shot.definition().damage(), shot.definition().name());
+            }
+        }
+        enemySkillshots.removeIf(RunEnemySkillshot::finished);
+    }
+
+    private void takeDamage(double damage, String source) {
+        if (spawnGraceTimer > 0 || damageCooldown > 0) return;
+        health -= damage;
+        damageCooldown = .65;
+        playerDamageFlashTimer = .24;
+        lastDamageSource = source;
+        lastDamageMessageTimer = 1.1;
     }
 
     private void tickSpells(double dt) {
@@ -310,6 +344,7 @@ public final class RunSession {
         spawnTimer = 1;
         bossSpawned = false;
         enemies.clear();
+        enemySkillshots.clear();
         health = Math.min(maxHealth, health + maxHealth * .25);
     }
 
@@ -330,6 +365,7 @@ public final class RunSession {
 
     public WorldDefinition currentWorld() { return catalog.worlds().get(worldIndex); }
     public List<RunEnemy> enemies() { return List.copyOf(enemies); }
+    public List<RunEnemySkillshot> enemySkillshots() { return List.copyOf(enemySkillshots); }
     public int enemyLimit() { return EnemyWavePacing.MAX_ACTIVE_ENEMIES + (bossSpawned ? 1 : 0); }
     public double enemiesPerMinute() { return EnemyWavePacing.enemiesPerMinute(worldTimer, worldIndex); }
     public List<RunSpellEffect> spellEffects() { return List.copyOf(spellEffects); }
