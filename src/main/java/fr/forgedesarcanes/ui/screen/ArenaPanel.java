@@ -34,9 +34,16 @@ public final class ArenaPanel extends JPanel {
         this.exit = exit;
         setFocusable(true);
         setBackground(Theme.BACKGROUND);
-        addKeyListener(new KeyAdapter() {
-            @Override public void keyPressed(KeyEvent e) { pressed.add(e.getKeyCode()); }
-            @Override public void keyReleased(KeyEvent e) { pressed.remove(e.getKeyCode()); }
+        bindMovementKey(KeyEvent.VK_W, "W");
+        bindMovementKey(KeyEvent.VK_UP, "UP");
+        bindMovementKey(KeyEvent.VK_S, "S");
+        bindMovementKey(KeyEvent.VK_DOWN, "DOWN");
+        bindMovementKey(KeyEvent.VK_A, "A");
+        bindMovementKey(KeyEvent.VK_LEFT, "LEFT");
+        bindMovementKey(KeyEvent.VK_D, "D");
+        bindMovementKey(KeyEvent.VK_RIGHT, "RIGHT");
+        addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent event) { requestFocusInWindow(); }
         });
         timer = new Timer(16, event -> tick());
     }
@@ -44,7 +51,9 @@ public final class ArenaPanel extends JPanel {
     public void start() {
         previousTick = System.nanoTime();
         timer.start();
-        requestFocusInWindow();
+        SwingUtilities.invokeLater(() -> {
+            if (isShowing()) requestFocusInWindow();
+        });
     }
 
     public void stop() { timer.stop(); }
@@ -63,6 +72,7 @@ public final class ArenaPanel extends JPanel {
                     "Amélioration", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
                     null, choices, choices[0]);
             session.applyUpgrade(selected);
+            pressed.clear();
             previousTick = System.nanoTime();
             timer.start();
         }
@@ -77,6 +87,19 @@ public final class ArenaPanel extends JPanel {
         repaint();
     }
 
+    private void bindMovementKey(int keyCode, String keyName) {
+        String pressedAction = "press-" + keyCode;
+        String releasedAction = "release-" + keyCode;
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("pressed " + keyName), pressedAction);
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke("released " + keyName), releasedAction);
+        getActionMap().put(pressedAction, new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { pressed.add(keyCode); }
+        });
+        getActionMap().put(releasedAction, new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent event) { pressed.remove(keyCode); }
+        });
+    }
+
     private boolean key(int a, int b) { return pressed.contains(a) || pressed.contains(b); }
 
     @Override protected void paintComponent(Graphics graphics) {
@@ -87,10 +110,10 @@ public final class ArenaPanel extends JPanel {
         g.setColor(worldColor);
         g.fillRect(0, 0, getWidth(), getHeight());
         paintGrid(g);
-        for (var effect : session.spellEffects()) SpellEffectRenderer.paint(g, effect);
-        for (RunEnemy enemy : session.enemies()) paintEnemyAttack(g, enemy);
         for (RunEnemy enemy : session.enemies()) paintEnemy(g, enemy);
         paintPlayer(g);
+        for (var effect : session.spellEffects()) SpellEffectRenderer.paint(g, effect);
+        for (RunEnemy enemy : session.enemies()) paintEnemyAttack(g, enemy);
         paintDamageFeedback(g);
         paintHud(g);
         paintSpellLegend(g);
@@ -133,6 +156,11 @@ public final class ArenaPanel extends JPanel {
 
         g.setColor(new Color(255, 255, 255, 185));
         g.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        if (session.spawnGraceTimer() > 0) {
+            g.setColor(new Color(255, 232, 150));
+            g.drawString(String.format("Protection de départ %.0f s", Math.ceil(session.spawnGraceTimer())),
+                    getWidth() / 2 - 78, 42);
+        }
         g.drawString("Déplacement : WASD ou flèches", 18, getHeight() - 10);
     }
 
@@ -209,14 +237,6 @@ public final class ArenaPanel extends JPanel {
         }
     }
 
-    private void paintDamageFeedback(Graphics2D g) {
-        double timer = session.playerDamageFlashTimer();
-        if (timer <= 0) return;
-        int alpha = (int) (70 * Math.min(1, timer / .24));
-        g.setColor(new Color(255, 35, 45, alpha));
-        g.fillRect(0, 54, getWidth(), getHeight() - 54);
-    }
-
     private void paintSpellLegend(Graphics2D g) {
         List<RunSpellStatus> spells = session.spellStatuses();
         int barY = getHeight() - 46;
@@ -224,7 +244,9 @@ public final class ArenaPanel extends JPanel {
         g.fillRect(0, barY, getWidth(), 46);
         int x = 18;
         for (RunSpellStatus spell : spells) {
-            String title = spell.name() + "  " + String.format("%.1fs", spell.cooldownRemainingSeconds());
+            String title = spell.name() + " · " + spell.sizeLabel()
+                    + " · " + String.format("%.1fs", spell.cooldownRemainingSeconds());
+            title = fitText(g, title, 260);
             g.setFont(new Font("SansSerif", Font.BOLD, 12));
             g.setColor(Color.WHITE);
             g.drawString(title, x, barY + 17);
@@ -252,6 +274,36 @@ public final class ArenaPanel extends JPanel {
         g.setColor(new Color(255, 255, 255, 185));
         g.setFont(new Font("SansSerif", Font.PLAIN, 12));
         g.drawString("Déplacement : WASD ou flèches", Math.max(x + 10, getWidth() - 210), barY + 28);
+    }
+
+    private void paintDamageFeedback(Graphics2D g) {
+        double timer = session.playerDamageFlashTimer();
+        if (timer > 0) {
+            int alpha = (int) (70 * Math.min(1, timer / .24));
+            g.setColor(new Color(255, 35, 45, alpha));
+            g.fillRect(0, 54, getWidth(), getHeight() - 54);
+        }
+        if (session.lastDamageMessageTimer() > 0) {
+            String message = "TOUCHÉ PAR : " + session.lastDamageSource();
+            g.setFont(new Font("SansSerif", Font.BOLD, 18));
+            FontMetrics metrics = g.getFontMetrics();
+            int width = metrics.stringWidth(message) + 28;
+            int x = (getWidth() - width) / 2;
+            g.setColor(new Color(22, 12, 18, 220));
+            g.fillRoundRect(x, 68, width, 34, 10, 10);
+            g.setColor(new Color(255, 155, 155));
+            g.drawString(message, x + 14, 91);
+        }
+    }
+
+    private String fitText(Graphics2D g, String text, int maxWidth) {
+        FontMetrics metrics = g.getFontMetrics();
+        if (metrics.stringWidth(text) <= maxWidth) return text;
+        String shortened = text;
+        while (!shortened.isEmpty() && metrics.stringWidth(shortened + "…") > maxWidth) {
+            shortened = shortened.substring(0, shortened.length() - 1);
+        }
+        return shortened + "…";
     }
 
     private void paintLevelOverlay(Graphics2D g) {

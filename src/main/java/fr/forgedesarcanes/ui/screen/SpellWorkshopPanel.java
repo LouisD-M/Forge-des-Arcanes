@@ -73,7 +73,9 @@ public final class SpellWorkshopPanel extends JPanel {
         if(canvas==null||elements==null||shapes==null||cooldown==null)return;
         double minimum=SpellConstraints.minimumCooldown(((SpellShape)shapes.getSelectedItem()).id(),
                 canvas.points(),Math.max(1,elements.getSelectedValuesList().size()));
-        constraintLabel.setText(String.format("Recharge minimale pour ce sort : %.1f s",minimum));
+        SpellShape selectedShape=(SpellShape)shapes.getSelectedItem();
+        String size=SpellGeometry.sizeLabel(selectedShape.id(),canvas.points());
+        constraintLabel.setText(String.format("Min %.1f s • %s",minimum,size));
         if(((Number)cooldown.getValue()).doubleValue()<minimum)cooldown.setValue(minimum);
     }
 

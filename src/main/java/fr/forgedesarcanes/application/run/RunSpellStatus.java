@@ -7,7 +7,8 @@ public record RunSpellStatus(
         String name,
         List<String> elementIds,
         double cooldownRemainingSeconds,
-        double cooldownDurationSeconds
+        double cooldownDurationSeconds,
+        String sizeLabel
 ) {
     public RunSpellStatus {
         elementIds = List.copyOf(elementIds);

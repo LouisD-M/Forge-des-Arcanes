@@ -5,6 +5,7 @@ import fr.forgedesarcanes.domain.character.CharacterClassDefinition;
 import fr.forgedesarcanes.domain.enemy.EnemyDefinition;
 import fr.forgedesarcanes.domain.enemy.EnemyIntent;
 import fr.forgedesarcanes.domain.spell.SpellPreset;
+import fr.forgedesarcanes.domain.spell.SpellGeometry;
 import fr.forgedesarcanes.domain.spell.SpellShape;
 import fr.forgedesarcanes.domain.world.WorldDefinition;
 
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.Random;
 
 public final class RunSession {
-    private static final double SPELL_EFFECT_DURATION = 0.42;
+    private static final double SPELL_EFFECT_DURATION = 0.9;
 
     private final GameCatalog catalog;
     private final CharacterClassDefinition characterClass;
@@ -25,6 +26,9 @@ public final class RunSession {
     private double playerX, playerY, health = 100, maxHealth = 100, speed = 230, spellPower = 1;
     private double spawnTimer, worldTimer, damageCooldown, spellFlashTimer, spellFlashX, spellFlashY;
     private double playerDamageFlashTimer;
+    private double lastDamageMessageTimer;
+    private double spawnGraceTimer = 3.0;
+    private String lastDamageSource = "";
     private boolean bossSpawned, levelUpPending, finished, victory;
 
     public RunSession(GameCatalog catalog, RunConfiguration configuration, int width, int height) {
@@ -48,6 +52,8 @@ public final class RunSession {
         damageCooldown = Math.max(0, damageCooldown - dt);
         spellFlashTimer = Math.max(0, spellFlashTimer - dt);
         playerDamageFlashTimer = Math.max(0, playerDamageFlashTimer - dt);
+        lastDamageMessageTimer = Math.max(0, lastDamageMessageTimer - dt);
+        spawnGraceTimer = Math.max(0, spawnGraceTimer - dt);
 
         double dx = (right ? 1 : 0) - (left ? 1 : 0);
         double dy = (down ? 1 : 0) - (up ? 1 : 0);
@@ -99,11 +105,13 @@ public final class RunSession {
         // Les ennemis de mêlée doivent toucher le joueur. Les attaques à distance
         // des mages et boss sont représentées par un trait visible dans l'arène.
         double attackDistance = boss ? 180 : ranged ? 255 : contactDistance;
-        if (intent.attack() && distanceToPlayer <= attackDistance
+        if (spawnGraceTimer <= 0 && intent.attack() && distanceToPlayer <= attackDistance
                 && enemy.attackCooldown() <= 0 && damageCooldown <= 0) {
             health -= enemy.definition().contactDamage();
             damageCooldown = .65;
             playerDamageFlashTimer = .24;
+            lastDamageSource = enemy.definition().name();
+            lastDamageMessageTimer = 1.1;
             enemy.showAttackVisual();
             enemy.resetAttackCooldown();
         }
@@ -216,7 +224,8 @@ public final class RunSession {
     public List<RunSpellEffect> spellEffects() { return List.copyOf(spellEffects); }
     public List<RunSpellStatus> spellStatuses() {
         return spells.stream().map(spell -> new RunSpellStatus(spell.preset.name(), spell.preset.elementIds(),
-                spell.cooldown, spell.preset.cooldownSeconds())).toList();
+                spell.cooldown, spell.preset.cooldownSeconds(),
+                SpellGeometry.sizeLabel(spell.preset.shapeId(), spell.preset.points()))).toList();
     }
     public double playerX() { return playerX; }
     public double playerY() { return playerY; }
@@ -229,6 +238,9 @@ public final class RunSession {
     public double spellFlashX() { return spellFlashX; }
     public double spellFlashY() { return spellFlashY; }
     public double playerDamageFlashTimer() { return playerDamageFlashTimer; }
+    public double lastDamageMessageTimer() { return lastDamageMessageTimer; }
+    public double spawnGraceTimer() { return spawnGraceTimer; }
+    public String lastDamageSource() { return lastDamageSource; }
     public boolean levelUpPending() { return levelUpPending; }
     public boolean finished() { return finished; }
     public boolean victory() { return victory; }
