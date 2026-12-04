@@ -10,7 +10,7 @@
 Les objets de domaine sont immuables quand possible. Les comportements variables sont fournis par des interfaces/stratégies, sans gros `switch` central.
 
 ## Ajouter un monstre
-1. Créer une classe sous `content/enemy/<monde>/` qui implémente `EnemyArchetype`.
+1. Créer une classe sous `content/enemy/` qui implémente `EnemyArchetype`.
 2. Définir ses statistiques, son rôle, sa couleur et son `EnemyBrain`.
 3. L’ajouter au `DefaultGameCatalog`.
 4. Référencer son identifiant dans le `WorldDefinition`.
