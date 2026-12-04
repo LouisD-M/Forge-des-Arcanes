@@ -33,3 +33,10 @@ java -jar target/forge-des-arcanes.jar
 L'atelier propose dix éléments combinables et des tracés de départ (ligne, cercle, cône, croix, étoile, éclair, octogone) que le joueur peut remplacer en dessinant ou en les personnalisant. Un éditeur de skin pixel permet de choisir une couleur, dessiner son personnage et l'appliquer à la run. Le skin personnalisé est enregistré localement sur la machine.
 
 Les vagues commencent à environ 60 ennemis par minute et accélèrent au fil du temps et des mondes, jusqu'à une limite de 36 ennemis présents simultanément.
+
+
+## Effets élémentaires
+
+Chaque élément porte son effet de combat dans sa classe sous `content/spell/element`. Les effets utilisent l'API `SpellImpact` (statuts, dégâts bonus, propagation, repoussement et soin). Les synergies sont des classes séparées sous `content/spell/combo`, puis inscrites dans `DefaultGameCatalog`.
+
+Effets actuels : brûlure, ralentissement, ricochet électrique, repoussement, état trempé, étourdissement, poison, vol de vie, dégâts arcaniques et marque de vulnérabilité. Les combinaisons Feu + Vent, Glace + Éclair et Eau + Éclair ont aussi une synergie dédiée.

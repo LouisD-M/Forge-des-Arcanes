@@ -29,6 +29,8 @@ public final class CodexPanel extends JPanel {
         catalog.classes().forEach(c -> content.append(" • ").append(c.name()).append(" — ").append(c.description()).append('\n'));
         content.append("\nÉLÉMENTS\n");
         catalog.elements().forEach((SpellElement e) -> content.append(" • ").append(e.name()).append(" — ").append(e.description()).append('\n'));
+        content.append("\nSYNERGIES\n");
+        catalog.combos().forEach(combo -> content.append(" • ").append(combo.name()).append(" — ").append(combo.description()).append('\n'));
         content.append("\nMONSTRES ET BOSS\n");
         catalog.enemies().forEach((EnemyDefinition e) -> content.append(" • ").append(e.name()).append(" [").append(e.role()).append("] — ").append(e.description()).append('\n'));
         content.append("\nMONDES\n");

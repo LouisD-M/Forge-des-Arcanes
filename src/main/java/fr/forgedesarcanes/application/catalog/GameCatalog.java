@@ -15,4 +15,5 @@ public interface GameCatalog {
     List<SpellShape> shapes();
     List<EnemyDefinition> enemies();
     List<WorldDefinition> worlds();
+    default List<SpellCombo> combos() { return List.of(); }
 }

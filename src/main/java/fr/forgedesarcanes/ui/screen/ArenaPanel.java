@@ -6,6 +6,7 @@ import fr.forgedesarcanes.application.run.RunEnemy;
 import fr.forgedesarcanes.application.run.RunSession;
 import fr.forgedesarcanes.application.run.RunSpellStatus;
 import fr.forgedesarcanes.domain.enemy.EnemyRole;
+import fr.forgedesarcanes.domain.enemy.EnemyStatusType;
 import fr.forgedesarcanes.ui.Theme;
 import fr.forgedesarcanes.ui.render.SpellEffectRenderer;
 import fr.forgedesarcanes.ui.render.SpellElementPalette;
@@ -194,6 +195,7 @@ public final class ArenaPanel extends JPanel {
         g.setStroke(new BasicStroke(boss ? 3f : 2f));
         g.setColor(new Color(255, 255, 255, 230));
         g.drawOval(left, top, size, size);
+        paintEnemyStatuses(g, enemy, x, y, size);
 
         int barWidth = size + 8;
         int barX = x - barWidth / 2;
@@ -212,6 +214,24 @@ public final class ArenaPanel extends JPanel {
             g.fillRoundRect(x - textWidth / 2 - 5, barY - 19, textWidth + 10, 16, 6, 6);
             g.setColor(Color.WHITE);
             g.drawString(name, x - textWidth / 2, barY - 7);
+        }
+    }
+
+    private void paintEnemyStatuses(Graphics2D g, RunEnemy enemy, int x, int y, int size) {
+        int ring = 0;
+        for (EnemyStatusType status : enemy.statuses()) {
+            Color color = switch (status) {
+                case BURN -> new Color(255, 170, 45);
+                case SLOW -> new Color(240, 250, 255);
+                case STUN -> new Color(255, 242, 120);
+                case SOAKED -> new Color(70, 170, 255);
+                case POISON -> new Color(150, 235, 65);
+                case MARKED -> new Color(255, 235, 130);
+            };
+            int pad = 4 + ring++ * 5;
+            g.setStroke(new BasicStroke(3f));
+            g.setColor(color);
+            g.drawOval(x - size / 2 - pad, y - size / 2 - pad, size + pad * 2, size + pad * 2);
         }
     }
 

@@ -4,14 +4,19 @@ import fr.forgedesarcanes.application.catalog.GameCatalog;
 import fr.forgedesarcanes.domain.character.CharacterClassDefinition;
 import fr.forgedesarcanes.domain.enemy.EnemyDefinition;
 import fr.forgedesarcanes.domain.enemy.EnemyIntent;
+import fr.forgedesarcanes.domain.enemy.EnemyStatusType;
+import fr.forgedesarcanes.domain.spell.SpellCombo;
+import fr.forgedesarcanes.domain.spell.SpellImpact;
 import fr.forgedesarcanes.domain.spell.SpellPreset;
 import fr.forgedesarcanes.domain.spell.SpellGeometry;
 import fr.forgedesarcanes.domain.spell.SpellShape;
 import fr.forgedesarcanes.domain.world.WorldDefinition;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 
 public final class RunSession {
     private static final double SPELL_EFFECT_DURATION = 0.9;
@@ -96,8 +101,17 @@ public final class RunSession {
     }
 
     private void updateEnemy(RunEnemy enemy, double dt) {
+        double healthBeforeEffects = enemy.health();
+        enemy.tickStatuses(dt);
+        if (healthBeforeEffects > 0 && enemy.health() <= 0) awardExperience(enemy);
+        if (enemy.health() <= 0) return;
         double attackRange = enemy.definition().role().name().equals("BOSS") ? 210 : 270;
         EnemyIntent intent = enemy.definition().brain().decide(enemy.x(), enemy.y(), playerX, playerY, attackRange);
+        if (enemy.hasStatus(EnemyStatusType.STUN)) {
+            enemy.tickCooldown(dt);
+            enemy.tickAttackVisual(dt);
+            return;
+        }
         double distanceToPlayer = Math.hypot(playerX - enemy.x(), playerY - enemy.y());
         double contactDistance = enemy.collisionRadius() + 13;
         boolean boss = enemy.definition().role().name().equals("BOSS");
@@ -117,8 +131,9 @@ public final class RunSession {
         }
         enemy.tickCooldown(dt);
         enemy.tickAttackVisual(dt);
-        enemy.move(intent.directionX() * enemy.definition().moveSpeed() * dt,
-                intent.directionY() * enemy.definition().moveSpeed() * dt);
+        double movement = enemy.movementMultiplier();
+        enemy.move(intent.directionX() * enemy.definition().moveSpeed() * movement * dt,
+                intent.directionY() * enemy.definition().moveSpeed() * movement * dt);
     }
 
     private void tickSpells(double dt) {
@@ -144,18 +159,114 @@ public final class RunSession {
                     SPELL_EFFECT_DURATION, SPELL_EFFECT_DURATION));
 
             double damage = 60 * spellPower / Math.sqrt(active.preset.elementIds().size());
+            Set<String> selectedElements = Set.copyOf(active.preset.elementIds());
+            SpellCastLedger ledger = new SpellCastLedger();
             for (RunEnemy target : List.copyOf(enemies)) {
                 if (!active.shape.hits(active.preset.points(), playerX, playerY,
                         target.x(), target.y(), ax, ay)) continue;
-                double before = target.health();
-                target.damage(damage);
+                dealDamage(target, damage);
+                RunSpellImpact impact = new RunSpellImpact(target, damage, selectedElements, ledger);
+                for (String elementId : active.preset.elementIds()) {
+                    catalog.elements().stream().filter(element -> element.id().equals(elementId)).findFirst()
+                            .ifPresent(element -> element.onHit(impact));
+                }
+                for (SpellCombo combo : catalog.combos()) {
+                    if (selectedElements.containsAll(combo.requiredElementIds())) combo.apply(impact);
+                }
                 spellFlashX = target.x();
                 spellFlashY = target.y();
                 spellFlashTimer = .15;
-                if (before > 0 && target.health() <= 0) awardExperience(target);
             }
             active.cooldown = active.preset.cooldownSeconds();
         }
+    }
+
+    private void dealDamage(RunEnemy target, double amount) {
+        if (target.health() <= 0) return;
+        double before = target.health();
+        target.damage(amount);
+        if (before > 0 && target.health() <= 0) awardExperience(target);
+    }
+
+    private final class RunSpellImpact implements SpellImpact {
+        private final RunEnemy target;
+        private final double damage;
+        private final Set<String> elements;
+        private final SpellCastLedger ledger;
+
+        private RunSpellImpact(RunEnemy target, double damage, Set<String> elements, SpellCastLedger ledger) {
+            this.target = target;
+            this.damage = damage;
+            this.elements = elements;
+            this.ledger = ledger;
+        }
+
+        @Override public double baseDamage() { return damage; }
+        @Override public Set<String> elementIds() { return elements; }
+        @Override public boolean hasStatus(EnemyStatusType status) { return target.hasStatus(status); }
+        @Override public double statusMagnitude(EnemyStatusType status) { return target.statusMagnitude(status); }
+        @Override public void applyStatus(EnemyStatusType status, double magnitude, double durationSeconds) {
+            target.applyStatus(status, magnitude, durationSeconds);
+        }
+        @Override public void consumeStatus(EnemyStatusType status) { target.consumeStatus(status); }
+        @Override public void bonusDamage(double amount) { dealDamage(target, amount); }
+
+        @Override public void chainDamage(double amount, int maxTargets, double radius) {
+            int targetLimit = Math.min(maxTargets, 3 - ledger.chainTargets.size());
+            if (targetLimit <= 0) return;
+            List<RunEnemy> chained = enemies.stream()
+                    .filter(candidate -> candidate != target && candidate.health() > 0)
+                    .filter(candidate -> !ledger.chainTargets.contains(candidate))
+                    .filter(candidate -> Math.hypot(candidate.x() - target.x(), candidate.y() - target.y()) <= radius)
+                    .sorted((a,b) -> Double.compare(
+                            Math.hypot(a.x() - target.x(), a.y() - target.y()),
+                            Math.hypot(b.x() - target.x(), b.y() - target.y())))
+                    .limit(targetLimit).toList();
+            for (RunEnemy candidate : chained) {
+                ledger.chainTargets.add(candidate);
+                dealDamage(candidate, amount);
+            }
+        }
+
+        @Override public void spreadStatus(EnemyStatusType status, double magnitude,
+                                           double durationSeconds, double radius, int maxTargets) {
+            int targetLimit = Math.min(maxTargets, 3 - ledger.spreadTargets.size());
+            if (targetLimit <= 0) return;
+            List<RunEnemy> nearby = enemies.stream()
+                    .filter(candidate -> candidate != target && candidate.health() > 0)
+                    .filter(candidate -> !ledger.spreadTargets.contains(candidate))
+                    .filter(candidate -> Math.hypot(candidate.x() - target.x(), candidate.y() - target.y()) <= radius)
+                    .sorted((a,b) -> Double.compare(
+                            Math.hypot(a.x() - target.x(), a.y() - target.y()),
+                            Math.hypot(b.x() - target.x(), b.y() - target.y())))
+                    .limit(targetLimit).toList();
+            for (RunEnemy candidate : nearby) {
+                ledger.spreadTargets.add(candidate);
+                candidate.applyStatus(status, magnitude, durationSeconds);
+            }
+        }
+
+        @Override public void knockback(double distance) {
+            double dx = target.x() - playerX;
+            double dy = target.y() - playerY;
+            double length = Math.hypot(dx, dy);
+            if (length < .001) return;
+            target.move(dx / length * distance, dy / length * distance);
+        }
+
+        @Override public void healPlayer(double amount) {
+            double allowed = Math.min(amount, Math.max(0, damage * .3 - ledger.healingGranted));
+            if (allowed <= 0) return;
+            health = Math.min(maxHealth, health + allowed);
+            ledger.healingGranted += allowed;
+        }
+    }
+
+    private static final class SpellCastLedger {
+        private final Set<RunEnemy> chainTargets = new HashSet<>();
+        private final Set<RunEnemy> spreadTargets = new HashSet<>();
+        private double healingGranted;
+        private SpellCastLedger() { }
     }
 
     private double distance(RunEnemy enemy) { return Math.hypot(enemy.x() - playerX, enemy.y() - playerY); }
