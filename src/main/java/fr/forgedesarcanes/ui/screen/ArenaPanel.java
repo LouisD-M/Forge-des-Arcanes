@@ -9,6 +9,8 @@ import fr.forgedesarcanes.domain.enemy.EnemyRole;
 import fr.forgedesarcanes.ui.Theme;
 import fr.forgedesarcanes.ui.render.SpellEffectRenderer;
 import fr.forgedesarcanes.ui.render.SpellElementPalette;
+import fr.forgedesarcanes.ui.render.PlayerSkinRenderer;
+import java.awt.image.BufferedImage;
 
 import javax.swing.*;
 import java.awt.*;
@@ -19,6 +21,7 @@ import java.util.Set;
 
 public final class ArenaPanel extends JPanel {
     private final RunSession session;
+    private final BufferedImage customPlayerSkin;
     private final Runnable exit;
     private final Set<Integer> pressed = new HashSet<>();
     private final Timer timer;
@@ -27,6 +30,7 @@ public final class ArenaPanel extends JPanel {
 
     public ArenaPanel(GameCatalog catalog, RunConfiguration configuration, Runnable exit) {
         this.session = new RunSession(catalog, configuration, 1024, 700);
+        this.customPlayerSkin = PlayerSkinRenderer.toImage(configuration.playerSkin());
         this.exit = exit;
         setFocusable(true);
         setBackground(Theme.BACKGROUND);
@@ -110,12 +114,13 @@ public final class ArenaPanel extends JPanel {
                 + "/" + session.nextLevelExperience(), 18, 43);
 
         int enemyCount = session.enemies().size();
-        int counterX = getWidth() - 390;
+        int counterX = getWidth() - 465;
         g.setColor(new Color(28, 35, 51));
-        g.fillRoundRect(counterX, 8, 142, 38, 10, 10);
-        g.setColor(enemyCount >= 16 ? new Color(255, 115, 115) : new Color(255, 235, 160));
-        g.setFont(new Font("SansSerif", Font.BOLD, 16));
-        g.drawString("ENNEMIS  " + enemyCount + "/22", counterX + 13, 33);
+        g.fillRoundRect(counterX, 8, 220, 38, 10, 10);
+        g.setColor(enemyCount >= 28 ? new Color(255, 115, 115) : new Color(255, 235, 160));
+        g.setFont(new Font("SansSerif", Font.BOLD, 14));
+        g.drawString(String.format("ENNEMIS  %d/%d  •  %.0f/min",
+                enemyCount, session.enemyLimit(), session.enemiesPerMinute()), counterX + 10, 33);
 
         int barX = getWidth() - 230;
         g.setColor(new Color(90, 45, 50));
@@ -192,11 +197,16 @@ public final class ArenaPanel extends JPanel {
             g.setStroke(new BasicStroke(4f));
             g.drawOval(x - 19, y - 19, 38, 38);
         }
-        g.setColor(Theme.ACCENT);
-        g.fillOval(x - 13, y - 13, 26, 26);
-        g.setStroke(new BasicStroke(2f));
-        g.setColor(Color.WHITE);
-        g.drawOval(x - 13, y - 13, 26, 26);
+        if (customPlayerSkin == null) {
+            g.setColor(Theme.ACCENT);
+            g.fillOval(x - 13, y - 13, 26, 26);
+            g.setStroke(new BasicStroke(2f));
+            g.setColor(Color.WHITE);
+            g.drawOval(x - 13, y - 13, 26, 26);
+        } else {
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g.drawImage(customPlayerSkin, x - 16, y - 16, 32, 32, null);
+        }
     }
 
     private void paintDamageFeedback(Graphics2D g) {

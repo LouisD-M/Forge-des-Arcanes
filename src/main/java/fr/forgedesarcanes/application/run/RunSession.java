@@ -61,9 +61,9 @@ public final class RunSession {
         worldTimer += dt;
         spawnTimer -= dt;
 
-        if (spawnTimer <= 0 && enemies.size() < 22) {
+        if (spawnTimer <= 0 && enemies.size() < EnemyWavePacing.MAX_ACTIVE_ENEMIES) {
             spawnRegularEnemy(width, height);
-            spawnTimer = Math.max(.55, 1.35 - worldIndex * .15);
+            spawnTimer = EnemyWavePacing.spawnIntervalSeconds(worldTimer, worldIndex);
         }
         WorldDefinition world = currentWorld();
         if (!bossSpawned && worldTimer >= 24) {
@@ -211,6 +211,8 @@ public final class RunSession {
 
     public WorldDefinition currentWorld() { return catalog.worlds().get(worldIndex); }
     public List<RunEnemy> enemies() { return List.copyOf(enemies); }
+    public int enemyLimit() { return EnemyWavePacing.MAX_ACTIVE_ENEMIES + (bossSpawned ? 1 : 0); }
+    public double enemiesPerMinute() { return EnemyWavePacing.enemiesPerMinute(worldTimer, worldIndex); }
     public List<RunSpellEffect> spellEffects() { return List.copyOf(spellEffects); }
     public List<RunSpellStatus> spellStatuses() {
         return spells.stream().map(spell -> new RunSpellStatus(spell.preset.name(), spell.preset.elementIds(),

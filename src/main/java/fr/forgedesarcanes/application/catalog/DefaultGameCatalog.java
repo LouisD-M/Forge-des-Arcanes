@@ -19,7 +19,9 @@ public final class DefaultGameCatalog implements GameCatalog {
             new ArcanistClass().definition(), new NomadClass().definition(), new GuardianClass().definition());
     private final List<SkinDefinition> skins = List.of(new DefaultSkin().definition());
     private final List<SpellElement> elements = List.of(
-            new FireElement(), new IceElement(), new LightningElement(), new WindElement());
+            new FireElement(), new IceElement(), new LightningElement(), new WindElement(),
+            new WaterElement(), new EarthElement(), new PoisonElement(), new ShadowElement(),
+            new ArcaneElement(), new LightElement());
     private final List<SpellShape> shapes = List.of(new LineShape(), new CircleShape(), new FreeformShape());
     private final List<EnemyDefinition> enemies = List.of(
             new AshCrawler().definition(), new CinderBat().definition(), new AshCaster().definition(), new AshGolem().definition(),

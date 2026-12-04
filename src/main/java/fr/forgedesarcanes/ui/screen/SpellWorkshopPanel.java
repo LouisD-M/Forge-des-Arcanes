@@ -1,6 +1,7 @@
 package fr.forgedesarcanes.ui.screen;
 
 import fr.forgedesarcanes.application.catalog.GameCatalog;
+import fr.forgedesarcanes.content.spell.pattern.DefaultSpellPatterns;
 import fr.forgedesarcanes.domain.spell.*;
 import fr.forgedesarcanes.ui.Theme;
 
@@ -17,6 +18,7 @@ public final class SpellWorkshopPanel extends JPanel {
     private final List<SpellPreset> presets;
     private final JList<SpellElement> elements;
     private final JComboBox<SpellShape> shapes;
+    private final JComboBox<SpellPattern> patterns;
     private final JSpinner cooldown;
     private final JLabel constraintLabel;
     private final DrawingCanvas canvas;
@@ -31,11 +33,21 @@ public final class SpellWorkshopPanel extends JPanel {
         form.setLayout(new BoxLayout(form,BoxLayout.Y_AXIS));
         JTextField name=new JTextField("Mon sort");
         shapes=new JComboBox<>(catalog.shapes().toArray(SpellShape[]::new));
+        patterns=new JComboBox<>(DefaultSpellPatterns.all().toArray(SpellPattern[]::new));
         elements=new JList<>(catalog.elements().toArray(SpellElement[]::new));
         elements.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);elements.setVisibleRowCount(4);
         cooldown=new JSpinner(new SpinnerNumberModel(1.0,0.5,20.0,0.5));
         constraintLabel=new JLabel("Recharge minimale : —");constraintLabel.setForeground(Theme.ACCENT);
         canvas=new DrawingCanvas(this::refreshConstraint);
+        JButton loadPattern=new JButton("Charger le tracé");
+        loadPattern.addActionListener(event -> {
+            SpellPattern pattern=(SpellPattern)patterns.getSelectedItem();
+            if(pattern==null)return;
+            catalog.shapes().stream().filter(shape->shape.id().equals(pattern.shapeId())).findFirst()
+                    .ifPresent(shapes::setSelectedItem);
+            canvas.setPoints(pattern.points());
+            refreshConstraint();
+        });
         JButton save=new JButton("Enregistrer le preset");
         save.addActionListener(event->savePreset(name));
         JButton clear=new JButton("Effacer le dessin");clear.addActionListener(event->canvas.clear());
@@ -44,11 +56,16 @@ public final class SpellWorkshopPanel extends JPanel {
         shapes.addActionListener(event->refreshConstraint());
         form.add(new JLabel("Nom du sort"));form.add(name);
         form.add(Box.createVerticalStrut(8));form.add(new JLabel("Forme"));form.add(shapes);
+        form.add(Box.createVerticalStrut(8));form.add(new JLabel("Tracé de départ (modifiable)"));
+        form.add(patterns);form.add(loadPattern);
         form.add(Box.createVerticalStrut(8));form.add(new JLabel("Éléments — combinaisons libres"));
         form.add(new JScrollPane(elements));form.add(Box.createVerticalStrut(8));
         form.add(new JLabel("Recharge choisie (secondes)"));form.add(cooldown);form.add(constraintLabel);
         form.add(Box.createVerticalStrut(8));form.add(save);form.add(clear);form.add(Box.createVerticalGlue());form.add(backButton);
-        body.add(form);body.add(canvas);add(body,BorderLayout.CENTER);
+        JScrollPane formScroll=new JScrollPane(form);
+        formScroll.setBorder(null);
+        formScroll.getViewport().setBackground(Theme.PANEL);
+        body.add(formScroll);body.add(canvas);add(body,BorderLayout.CENTER);
         refreshConstraint();
     }
 
@@ -91,6 +108,9 @@ public final class SpellWorkshopPanel extends JPanel {
                     Math.max(0,Math.min(1,e.getY()/(double)getHeight()))));
         }
         private List<SpellPoint> points(){return List.copyOf(points);}
+        private void setPoints(List<SpellPoint> values){
+            points.clear();points.addAll(values);changed.run();repaint();
+        }
         private void clear(){points.clear();changed.run();repaint();}
         @Override protected void paintComponent(Graphics graphics){
             super.paintComponent(graphics);Graphics2D g=(Graphics2D)graphics.create();

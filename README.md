@@ -26,3 +26,10 @@ java -jar target/forge-des-arcanes.jar
 
 - [Plan MVP](docs/MVP.md)
 - [Architecture et ajout de contenu](docs/ARCHITECTURE.md)
+
+
+## Contenu enrichi
+
+L'atelier propose dix éléments combinables et des tracés de départ (ligne, cercle, cône, croix, étoile, éclair, octogone) que le joueur peut remplacer en dessinant ou en les personnalisant. Un éditeur de skin pixel permet de choisir une couleur, dessiner son personnage et l'appliquer à la run. Le skin personnalisé est enregistré localement sur la machine.
+
+Les vagues commencent à environ 60 ennemis par minute et accélèrent au fil du temps et des mondes, jusqu'à une limite de 36 ennemis présents simultanément.

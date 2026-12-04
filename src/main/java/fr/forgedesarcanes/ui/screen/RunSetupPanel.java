@@ -3,6 +3,7 @@ package fr.forgedesarcanes.ui.screen;
 import fr.forgedesarcanes.application.catalog.GameCatalog;
 import fr.forgedesarcanes.application.run.RunConfiguration;
 import fr.forgedesarcanes.domain.character.CharacterClassDefinition;
+import fr.forgedesarcanes.domain.character.PlayerSkin;
 import fr.forgedesarcanes.domain.spell.SpellPreset;
 import fr.forgedesarcanes.domain.spell.SpellPoint;
 import fr.forgedesarcanes.ui.Theme;
@@ -15,7 +16,8 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public final class RunSetupPanel extends JPanel {
-    public RunSetupPanel(GameCatalog catalog, List<SpellPreset> presets, Runnable back, Consumer<RunConfiguration> startRun) {
+    public RunSetupPanel(GameCatalog catalog, List<SpellPreset> presets, PlayerSkin playerSkin,
+                         Runnable back, Consumer<RunConfiguration> startRun) {
         setLayout(new GridBagLayout());
         setBackground(Theme.BACKGROUND);
         JPanel card = new JPanel();
@@ -39,13 +41,17 @@ public final class RunSetupPanel extends JPanel {
         start.addActionListener(event -> {
             List<SpellPreset> selected = spellPicker.getSelectedValuesList();
             if(selected.isEmpty()) { JOptionPane.showMessageDialog(this,"Sélectionne au moins un sort."); return; }
-            startRun.accept(new RunConfiguration((CharacterClassDefinition)classPicker.getSelectedItem(), selected));
+            startRun.accept(new RunConfiguration((CharacterClassDefinition)classPicker.getSelectedItem(), selected, playerSkin));
         });
         JButton backButton = new JButton("Retour");
         backButton.addActionListener(event -> back.run());
         card.add(title); card.add(Box.createVerticalStrut(10)); card.add(path);
         card.add(Box.createVerticalStrut(18)); card.add(new JLabel("Classe pour cette run")); card.add(classPicker);
-        card.add(Box.createVerticalStrut(14)); card.add(new JLabel("Sorts équipés (maximum 3)"));
+        card.add(Box.createVerticalStrut(12));
+        JLabel skinChoice=new JLabel(playerSkin==null?"Skin : apparence par défaut":"Skin : "+playerSkin.name());
+        skinChoice.setForeground(Theme.ACCENT);
+        card.add(skinChoice);
+        card.add(Box.createVerticalStrut(12)); card.add(new JLabel("Sorts équipés (maximum 3)"));
         card.add(new JScrollPane(spellPicker)); card.add(hint); card.add(Box.createVerticalStrut(16));
         card.add(start); card.add(Box.createVerticalStrut(8)); card.add(backButton);
         add(card);
