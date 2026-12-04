@@ -1,15 +1,17 @@
 package fr.forgedesarcanes.ui.screen;
 
 import fr.forgedesarcanes.application.catalog.GameCatalog;
+import fr.forgedesarcanes.application.run.RunConfiguration;
 import fr.forgedesarcanes.domain.character.CharacterClassDefinition;
 import fr.forgedesarcanes.ui.Theme;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.util.function.Consumer;
 
 public final class RunSetupPanel extends JPanel {
-    public RunSetupPanel(GameCatalog catalog, Runnable back) {
+    public RunSetupPanel(GameCatalog catalog, Runnable back, Consumer<RunConfiguration> startRun) {
         setLayout(new GridBagLayout());
         setBackground(Theme.BACKGROUND);
         JPanel card = new JPanel();
@@ -26,13 +28,12 @@ public final class RunSetupPanel extends JPanel {
         path.setFont(Theme.BODY);
         path.setAlignmentX(Component.CENTER_ALIGNMENT);
 
-        JComboBox<CharacterClassDefinition> classPicker = new JComboBox<>(catalog.classes().toArray(CharacterClassDefinition[]::new));
+        JComboBox<CharacterClassDefinition> classPicker =
+                new JComboBox<>(catalog.classes().toArray(CharacterClassDefinition[]::new));
         classPicker.setMaximumSize(new Dimension(360, 40));
         JButton start = new JButton("Lancer une run");
-        start.addActionListener(event -> JOptionPane.showMessageDialog(this,
-                "Classe choisie : " + classPicker.getSelectedItem()
-                        + "\nLe moteur de combat sera ajouté sur ce socle.",
-                "Préparation", JOptionPane.INFORMATION_MESSAGE));
+        start.addActionListener(event -> startRun.accept(new RunConfiguration(
+                (CharacterClassDefinition) classPicker.getSelectedItem())));
         JButton backButton = new JButton("Retour");
         backButton.addActionListener(event -> back.run());
 
