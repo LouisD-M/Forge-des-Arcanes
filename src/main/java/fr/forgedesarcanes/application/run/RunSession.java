@@ -20,18 +20,18 @@ import java.util.Random;
 import java.util.Set;
 
 public final class RunSession {
-    private static final double SPELL_EFFECT_DURATION = 0.9;
     private static final int MAX_ACTIVE_ENEMY_SKILLSHOTS = 8;
 
     private final GameCatalog catalog;
     private final CharacterClassDefinition characterClass;
     private final List<ActiveSpell> spells = new ArrayList<>();
-    private final List<RunSpellEffect> spellEffects = new ArrayList<>();
+    private final List<ActiveSpellEffect> spellEffects = new ArrayList<>();
     private final Random random = new Random();
     private final List<RunEnemy> enemies = new ArrayList<>();
     private final List<RunEnemySkillshot> enemySkillshots = new ArrayList<>();
     private int worldIndex, level = 1, experience, nextLevelExperience = 12;
     private double playerX, playerY, health = 100, maxHealth = 100, speed = 230, spellPower = 1;
+    private int arenaWidth = 1024, arenaHeight = 700;
     private double spawnTimer, worldTimer, damageCooldown, spellFlashTimer, spellFlashX, spellFlashY;
     private double playerDamageFlashTimer;
     private double lastDamageMessageTimer;
@@ -42,6 +42,8 @@ public final class RunSession {
     public RunSession(GameCatalog catalog, RunConfiguration configuration, int width, int height) {
         this.catalog = catalog;
         this.characterClass = configuration.characterClass();
+        this.arenaWidth = width;
+        this.arenaHeight = height;
         maxHealth *= characterClass.healthMultiplier();
         health = maxHealth;
         speed *= characterClass.speedMultiplier();
@@ -56,7 +58,8 @@ public final class RunSession {
 
     public void update(double dt, boolean up, boolean down, boolean left, boolean right, int width, int height) {
         if (finished || levelUpPending || catalog.worlds().isEmpty()) return;
-        advanceSpellEffects(dt);
+        arenaWidth = width;
+        arenaHeight = height;
         damageCooldown = Math.max(0, damageCooldown - dt);
         spellFlashTimer = Math.max(0, spellFlashTimer - dt);
         playerDamageFlashTimer = Math.max(0, playerDamageFlashTimer - dt);
@@ -86,6 +89,7 @@ public final class RunSession {
         }
 
         for (RunEnemy enemy : List.copyOf(enemies)) updateEnemy(enemy, dt);
+        advanceSpellEffects(dt);
         advanceEnemySkillshots(dt);
         enemies.removeIf(enemy -> enemy.health() <= 0);
         tickSpells(dt);
@@ -100,8 +104,12 @@ public final class RunSession {
     }
 
     private void advanceSpellEffects(double dt) {
-        spellEffects.replaceAll(effect -> effect.advance(dt));
-        spellEffects.removeIf(RunSpellEffect::finished);
+        for (ActiveSpellEffect active : List.copyOf(spellEffects)) {
+            for (RunEnemy target : active.effect.advance(dt, playerX, playerY, List.copyOf(enemies))) {
+                applySpellHit(active, target);
+            }
+        }
+        spellEffects.removeIf(active -> active.effect.finished());
     }
 
     private void updateEnemy(RunEnemy enemy, double dt) {
@@ -179,40 +187,29 @@ public final class RunSession {
                     .min((a, b) -> Double.compare(distance(a), distance(b)))
                     .orElse(null);
             if (aim == null) continue;
-            double ax = aim.x() - playerX;
-            double ay = aim.y() - playerY;
-            double dist = Math.hypot(ax, ay);
-            if (dist < 1) {
-                ax = 1;
-                ay = 0;
-            } else {
-                ax /= dist;
-                ay /= dist;
-            }
-            spellEffects.add(new RunSpellEffect(active.preset, playerX, playerY, ax, ay,
-                    SPELL_EFFECT_DURATION, SPELL_EFFECT_DURATION));
-
             double damage = 60 * spellPower / Math.sqrt(active.preset.elementIds().size());
-            Set<String> selectedElements = Set.copyOf(active.preset.elementIds());
-            SpellCastLedger ledger = new SpellCastLedger();
-            for (RunEnemy target : List.copyOf(enemies)) {
-                if (!active.shape.hits(active.preset.points(), playerX, playerY,
-                        target.x(), target.y(), ax, ay)) continue;
-                dealDamage(target, damage);
-                RunSpellImpact impact = new RunSpellImpact(target, damage, selectedElements, ledger);
-                for (String elementId : active.preset.elementIds()) {
-                    catalog.elements().stream().filter(element -> element.id().equals(elementId)).findFirst()
-                            .ifPresent(element -> element.onHit(impact));
-                }
-                for (SpellCombo combo : catalog.combos()) {
-                    if (selectedElements.containsAll(combo.requiredElementIds())) combo.apply(impact);
-                }
-                spellFlashX = target.x();
-                spellFlashY = target.y();
-                spellFlashTimer = .15;
-            }
+            RunSpellEffect effect = new RunSpellEffect(active.preset, active.shape, playerX, playerY,
+                    aim.x(), aim.y(), arenaWidth, arenaHeight, damage);
+            spellEffects.add(new ActiveSpellEffect(effect, new SpellCastLedger()));
             active.cooldown = active.preset.cooldownSeconds();
         }
+    }
+
+    private void applySpellHit(ActiveSpellEffect active, RunEnemy target) {
+        double damage = active.effect.damagePerHit();
+        dealDamage(target, damage);
+        Set<String> selectedElements = Set.copyOf(active.effect.preset().elementIds());
+        RunSpellImpact impact = new RunSpellImpact(target, damage, selectedElements, active.ledger);
+        for (String elementId : active.effect.preset().elementIds()) {
+            catalog.elements().stream().filter(element -> element.id().equals(elementId)).findFirst()
+                    .ifPresent(element -> element.onHit(impact));
+        }
+        for (SpellCombo combo : catalog.combos()) {
+            if (selectedElements.containsAll(combo.requiredElementIds())) combo.apply(impact);
+        }
+        spellFlashX = target.x();
+        spellFlashY = target.y();
+        spellFlashTimer = .15;
     }
 
     private void dealDamage(RunEnemy target, double amount) {
@@ -345,6 +342,7 @@ public final class RunSession {
         bossSpawned = false;
         enemies.clear();
         enemySkillshots.clear();
+        spellEffects.clear();
         health = Math.min(maxHealth, health + maxHealth * .25);
     }
 
@@ -368,11 +366,12 @@ public final class RunSession {
     public List<RunEnemySkillshot> enemySkillshots() { return List.copyOf(enemySkillshots); }
     public int enemyLimit() { return EnemyWavePacing.MAX_ACTIVE_ENEMIES + (bossSpawned ? 1 : 0); }
     public double enemiesPerMinute() { return EnemyWavePacing.enemiesPerMinute(worldTimer, worldIndex); }
-    public List<RunSpellEffect> spellEffects() { return List.copyOf(spellEffects); }
+    public List<RunSpellEffect> spellEffects() { return spellEffects.stream().map(active -> active.effect).toList(); }
     public List<RunSpellStatus> spellStatuses() {
         return spells.stream().map(spell -> new RunSpellStatus(spell.preset.name(), spell.preset.elementIds(),
                 spell.cooldown, spell.preset.cooldownSeconds(),
-                SpellGeometry.sizeLabel(spell.preset.shapeId(), spell.preset.points()))).toList();
+                SpellGeometry.sizeLabel(spell.preset.shapeId(), spell.preset.points()),
+                spell.preset.behavior().label())).toList();
     }
     public double playerX() { return playerX; }
     public double playerY() { return playerY; }
@@ -400,6 +399,15 @@ public final class RunSession {
         private ActiveSpell(SpellPreset preset, SpellShape shape) {
             this.preset = preset;
             this.shape = shape;
+        }
+    }
+
+    private static final class ActiveSpellEffect {
+        private final RunSpellEffect effect;
+        private final SpellCastLedger ledger;
+        private ActiveSpellEffect(RunSpellEffect effect, SpellCastLedger ledger) {
+            this.effect = effect;
+            this.ledger = ledger;
         }
     }
 }

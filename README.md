@@ -8,6 +8,15 @@ Dessine une ligne, une zone circulaire ou une forme libre, puis sélectionne un 
 
 Les presets restent en mémoire pendant la session du jeu. La sélection des sorts équipés et leur lancement en combat sont reliés.
 
+## Comportements des sorts
+
+Chaque preset combine maintenant son tracé et un comportement choisi dans l'atelier :
+- **Tir traversant** : le tracé avance du joueur jusqu'au bord de l'arène et touche chaque ennemi une fois.
+- **Aura orbitante** : le tracé tourne autour du joueur. Les ennemis dans sa trajectoire peuvent être touchés à intervalles réguliers.
+- **Zone à impulsions** : la forme se place autour de l'ennemi le plus proche puis inflige plusieurs impulsions de dégâts.
+
+Les presets créés avant cette option reçoivent un comportement par défaut selon leur forme : ligne = tir traversant, cercle = aura orbitante, forme libre = zone à impulsions.
+
 ## Lancer depuis les sources
 
 Prérequis : JDK 21 et Maven.

@@ -27,6 +27,10 @@ public final class CodexPanel extends JPanel {
         text.setFont(new Font("Monospaced", Font.PLAIN, 14));
         StringBuilder content = new StringBuilder("CLASSES\n");
         catalog.classes().forEach(c -> content.append(" • ").append(c.name()).append(" — ").append(c.description()).append('\n'));
+        content.append("\nCOMPORTEMENTS DES SORTS\n");
+        content.append(" • Tir traversant — ton tracé avance et traverse les ennemis jusqu'au bord.\n");
+        content.append(" • Aura orbitante — ton tracé tourne autour de toi et peut toucher plusieurs fois.\n");
+        content.append(" • Zone à impulsions — ta forme se place près d'un ennemi et frappe plusieurs fois.\n");
         content.append("\nÉLÉMENTS\n");
         catalog.elements().forEach((SpellElement e) -> content.append(" • ").append(e.name()).append(" — ").append(e.description()).append('\n'));
         content.append("\nSYNERGIES\n");

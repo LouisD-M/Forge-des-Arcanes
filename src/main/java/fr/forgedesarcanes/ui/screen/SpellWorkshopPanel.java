@@ -19,6 +19,8 @@ public final class SpellWorkshopPanel extends JPanel {
     private final JList<SpellElement> elements;
     private final JComboBox<SpellShape> shapes;
     private final JComboBox<SpellPattern> patterns;
+    private final JComboBox<SpellBehavior> behaviors;
+    private final JLabel behaviorDescription;
     private final JSpinner cooldown;
     private final JLabel constraintLabel;
     private final DrawingCanvas canvas;
@@ -34,6 +36,12 @@ public final class SpellWorkshopPanel extends JPanel {
         JTextField name=new JTextField("Mon sort");
         shapes=new JComboBox<>(catalog.shapes().toArray(SpellShape[]::new));
         patterns=new JComboBox<>(DefaultSpellPatterns.all().toArray(SpellPattern[]::new));
+        behaviors=new JComboBox<>(SpellBehavior.values());
+        SpellShape initialShape=(SpellShape)shapes.getSelectedItem();
+        behaviors.setSelectedItem(SpellBehavior.defaultForShape(initialShape.id()));
+        behaviorDescription=new JLabel(((SpellBehavior)behaviors.getSelectedItem()).description());
+        behaviorDescription.setForeground(Theme.MUTED);
+        behaviorDescription.setAlignmentX(Component.LEFT_ALIGNMENT);
         elements=new JList<>(catalog.elements().toArray(SpellElement[]::new));
         elements.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);elements.setVisibleRowCount(4);
         cooldown=new JSpinner(new SpinnerNumberModel(1.0,0.5,20.0,0.5));
@@ -54,8 +62,14 @@ public final class SpellWorkshopPanel extends JPanel {
         JButton backButton=new JButton("Retour au menu");backButton.addActionListener(event->back.run());
         elements.addListSelectionListener(event->{if(!event.getValueIsAdjusting())refreshConstraint();});
         shapes.addActionListener(event->refreshConstraint());
+        behaviors.addActionListener(event->{
+            SpellBehavior selected=(SpellBehavior)behaviors.getSelectedItem();
+            if(selected!=null)behaviorDescription.setText(selected.description());
+        });
         form.add(new JLabel("Nom du sort"));form.add(name);
         form.add(Box.createVerticalStrut(8));form.add(new JLabel("Forme"));form.add(shapes);
+        form.add(Box.createVerticalStrut(8));form.add(new JLabel("Comportement du sort"));form.add(behaviors);
+        form.add(behaviorDescription);
         form.add(Box.createVerticalStrut(8));form.add(new JLabel("Tracé de départ (modifiable)"));
         form.add(patterns);form.add(loadPattern);
         form.add(Box.createVerticalStrut(8));form.add(new JLabel("Éléments — combinaisons libres"));
@@ -89,7 +103,8 @@ public final class SpellWorkshopPanel extends JPanel {
         cooldown.setValue(chosen);
         presets.add(new SpellPreset(UUID.randomUUID().toString(),
                 name.getText().isBlank()?"Sort sans nom":name.getText().trim(),shape.id(),
-                selected.stream().map(SpellElement::id).toList(),canvas.points(),chosen));
+                selected.stream().map(SpellElement::id).toList(),canvas.points(),chosen,
+                (SpellBehavior)behaviors.getSelectedItem()));
         JOptionPane.showMessageDialog(this,String.format("Preset enregistré. Recharge : %.1f s",chosen));
         canvas.clear();
     }

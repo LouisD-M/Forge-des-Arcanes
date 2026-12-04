@@ -252,8 +252,9 @@ public final class ArenaPanel extends JPanel {
         g.fillRect(0, barY, getWidth(), 46);
         int x = 18;
         for (RunSpellStatus spell : spells) {
-            String title = spell.name() + " · " + spell.sizeLabel()
-                    + " · " + String.format("%.1fs", spell.cooldownRemainingSeconds());
+            String title = spell.name() + " · " + spell.behaviorName()
+                    + " · " + spell.sizeLabel() + " · "
+                    + String.format("%.1fs", spell.cooldownRemainingSeconds());
             title = fitText(g, title, 260);
             g.setFont(new Font("SansSerif", Font.BOLD, 12));
             g.setColor(Color.WHITE);

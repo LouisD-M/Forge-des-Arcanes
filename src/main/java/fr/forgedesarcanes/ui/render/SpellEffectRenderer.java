@@ -1,6 +1,7 @@
 package fr.forgedesarcanes.ui.render;
 
 import fr.forgedesarcanes.application.run.RunSpellEffect;
+import fr.forgedesarcanes.domain.spell.SpellBehavior;
 import fr.forgedesarcanes.domain.spell.SpellGeometry;
 import fr.forgedesarcanes.domain.spell.SpellPoint;
 
@@ -61,18 +62,33 @@ public final class SpellEffectRenderer {
         int radius = (int) Math.round(SpellGeometry.circleRadius(effect.preset().points()));
         int x = (int) Math.round(effect.originX()) - radius;
         int y = (int) Math.round(effect.originY()) - radius;
-        g.setColor(withAlpha(SpellElementPalette.colorFor(elements.getFirst()), (int) (66 * opacity)));
+        Color primary = SpellElementPalette.colorFor(elements.getFirst());
+        if (effect.preset().behavior() == SpellBehavior.ORBIT) {
+            g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(withAlpha(primary, (int) (210 * opacity)));
+            g.drawOval(x, y, radius * 2, radius * 2);
+            int start = (int) Math.toDegrees(effect.phase() * 5.2);
+            g.setStroke(new BasicStroke(11, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(withAlpha(Color.WHITE, (int) (235 * opacity)));
+            g.drawArc(x, y, radius * 2, radius * 2, -start, 48);
+            double angle = effect.phase() * 5.2;
+            int orbX = (int) (effect.originX() + Math.cos(angle) * radius);
+            int orbY = (int) (effect.originY() - Math.sin(angle) * radius);
+            g.setColor(withAlpha(primary, (int) (255 * opacity)));
+            g.fillOval(orbX - 8, orbY - 8, 16, 16);
+            return;
+        }
+        g.setColor(withAlpha(primary, (int) (66 * opacity)));
         g.fillOval(x, y, radius * 2, radius * 2);
-        for (int i = 0; i < elements.size(); i++) {
-            int inset = i * 7;
+        for (int k = 0; k < elements.size(); k++) {
+            int inset = k * 7;
             int ringRadius = Math.max(12, radius - inset);
             g.setStroke(new BasicStroke(6, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.setColor(withAlpha(SpellElementPalette.colorFor(elements.get(i)), (int) (248 * opacity)));
+            g.setColor(withAlpha(SpellElementPalette.colorFor(elements.get(k)), (int) (248 * opacity)));
             g.drawOval((int) effect.originX() - ringRadius, (int) effect.originY() - ringRadius,
                     ringRadius * 2, ringRadius * 2);
         }
     }
-
     private static void paintFreeform(Graphics2D g, RunSpellEffect effect, List<String> elements, double opacity) {
         List<SpellPoint> points = effect.preset().points();
         if (points.size() < 3) {
